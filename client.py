@@ -4,7 +4,7 @@ import json
 import random
 import tkinter as tk
 
-HOST = "127.0.0.1"
+HOST = "10.45.169.110"
 PORT = 5000
 
 ROWS = "ABCDEFGHIJ"
@@ -39,6 +39,14 @@ SHIP_SHAPES = [
  [1,1,1,1,1,1]
 ]
 
+]
+
+SHIP_NAMES = [
+    "Patrol Boat",
+    "Destroyer",
+    "Submarine",
+    "Battleship",
+    "Aircraft Carrier"
 ]
 
 def rotate(shape):
@@ -103,6 +111,9 @@ class GameUI:
             fg="white"
         ).pack(side=tk.LEFT)
 
+        # Ship legend below controls
+        self.build_ship_legend()
+
     def build_board(self, parent, title, myboard):
 
         frame = tk.Frame(parent, bg="#121212")
@@ -161,6 +172,58 @@ class GameUI:
             else:
                 self.radar_cells.append(row)
 
+    def build_ship_legend(self):
+
+        legend_frame = tk.Frame(self.root, bg="#121212")
+        legend_frame.pack(pady=10)
+
+        tk.Label(
+            legend_frame,
+            text="SHIP SHAPES",
+            font=("Segoe UI", 13, "bold"),
+            fg="#ffa000",
+            bg="#121212"
+        ).pack(pady=(0, 6))
+
+        ships_row = tk.Frame(legend_frame, bg="#121212")
+        ships_row.pack()
+
+        CELL_SIZE = 18
+
+        for idx, shape in enumerate(SHIP_SHAPES):
+
+            ship_frame = tk.Frame(ships_row, bg="#121212", padx=12)
+            ship_frame.pack(side=tk.LEFT)
+
+            tk.Label(
+                ship_frame,
+                text=SHIP_NAMES[idx],
+                font=("Segoe UI", 9, "bold"),
+                fg="white",
+                bg="#121212"
+            ).pack()
+
+            canvas = tk.Canvas(
+                ship_frame,
+                bg="#121212",
+                highlightthickness=0,
+                width=len(shape[0]) * CELL_SIZE,
+                height=len(shape) * CELL_SIZE
+            )
+            canvas.pack()
+
+            for ry, row in enumerate(shape):
+                for rx, cell in enumerate(row):
+                    if cell:
+                        canvas.create_rectangle(
+                            rx * CELL_SIZE,
+                            ry * CELL_SIZE,
+                            rx * CELL_SIZE + CELL_SIZE - 2,
+                            ry * CELL_SIZE + CELL_SIZE - 2,
+                            fill="#37474F",
+                            outline="#90a4ae"
+                        )
+
     def update_boards(self, my_board, radar_board):
 
         for y in range(10):
@@ -197,6 +260,49 @@ class GameUI:
 
     def set_status(self, text):
         self.status.config(text=text)
+        self.root.update()
+
+    def show_game_over(self, winner_num, my_num):
+
+        overlay = tk.Toplevel(self.root)
+        overlay.title("Game Over")
+        overlay.configure(bg="#121212")
+        overlay.geometry("360x180")
+        overlay.resizable(False, False)
+
+        if winner_num == my_num:
+            msg = "🏆 YOU WON!"
+            color = "#00e676"
+        else:
+            msg = f"💀 Player {winner_num} Won!"
+            color = "#ff1744"
+
+        tk.Label(
+            overlay,
+            text="GAME OVER",
+            font=("Segoe UI", 16, "bold"),
+            fg="white",
+            bg="#121212"
+        ).pack(pady=(24, 4))
+
+        tk.Label(
+            overlay,
+            text=msg,
+            font=("Segoe UI", 22, "bold"),
+            fg=color,
+            bg="#121212"
+        ).pack()
+
+        tk.Button(
+            overlay,
+            text="Close",
+            font=("Segoe UI", 11),
+            bg="#37474F",
+            fg="white",
+            command=overlay.destroy
+        ).pack(pady=16)
+
+        overlay.grab_set()
         self.root.update()
 
 
@@ -376,6 +482,15 @@ class BattleshipClient:
                     self.my_board[y][x] = 2
 
             self.ui.update_boards(self.my_board, self.radar_board)
+
+            # Handle game over
+            if payload.get("game_over"):
+                winner = payload.get("winner")
+                self.my_turn = False
+                self.ui.set_status(
+                    f"🏆 You Won!" if winner == self.player_num else f"💀 Player {winner} Won!"
+                )
+                self.ui.show_game_over(winner, self.player_num)
 
     def receive_messages(self):
 
